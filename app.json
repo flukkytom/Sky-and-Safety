@@ -1,0 +1,7 @@
+{
+  "name": "Sky & Safety",
+  "color": "#123b5c",
+  "collections": {
+    "reports": { "read": "anyone", "add": "owner", "change": "owner" }
+  }
+}
