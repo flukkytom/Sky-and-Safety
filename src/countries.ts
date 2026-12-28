@@ -30,5 +30,5 @@ export function adviceLink(country: string) {
 
 export function weatherLink(city: string, country: string) {
   const where = [city, country].filter(Boolean).join(", ");
-  return "https://www.yr.no/en/search?q=" + encodeURIComponent(where);
+  return "https://www.accuweather.com/en/search-locations?query=" + encodeURIComponent(where);
 }
