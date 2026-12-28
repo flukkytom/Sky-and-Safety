@@ -1,4 +1,4 @@
-// about: The owner's screen for signing in and writing reports
+// about: The owner's screen for signing in, writing reports and reviewing saved lookups
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { data, useCollection, useCustomer } from "openwaya";
@@ -8,6 +8,16 @@ import { levels } from "./types";
 import type { Report } from "./types";
 
 const blank = { city: "", country: "", temp: "", sky: "", level: 0, advice: "", lat: "", lon: "" };
+
+type Lookup = {
+  id: string;
+  createdAt: string;
+  kind: "typed" | "location";
+  city: string;
+  country: string;
+  lat: number | string;
+  lon: number | string;
+};
 
 export default function Manage() {
   const { customer, loading, join, signIn, signOut } = useCustomer();
@@ -58,12 +68,19 @@ export default function Manage() {
     <>
       <p>
         Signed in as {customer.name}.{" "}
-        <button className="plain" onClick={() => signOut().catch((e) => setProblem(e.message))}>
+        <button className="plain" onClick={() => signOut().catch((err) => setProblem(err.message))}>
           Sign out
         </button>
       </p>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      {customer.isOwner ? <Editor /> : <p>Only the owner of this app can write reports.</p>}
+      {customer.isOwner ? (
+        <>
+          <Editor />
+          <LookupHistory />
+        </>
+      ) : (
+        <p>Only the owner of this app can write reports or view lookup history.</p>
+      )}
     </>
   );
 }
@@ -76,7 +93,7 @@ function Editor() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
 
-  const set = (key: keyof typeof blank, value: string | number) => setForm((f) => ({ ...f, [key]: value }));
+  const set = (key: keyof typeof blank, value: string | number) => setForm((current) => ({ ...current, [key]: value }));
 
   function reset() {
     setForm(blank);
@@ -94,13 +111,23 @@ function Editor() {
       reset();
     } catch (err) {
       setProblem((err as Error).message);
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }
 
-  function edit(r: Report) {
-    setEditing(r.id);
-    setForm({ city: r.city, country: r.country, temp: r.temp, sky: r.sky, level: Number(r.level), advice: r.advice, lat: r.lat, lon: r.lon });
+  function edit(report: Report) {
+    setEditing(report.id);
+    setForm({
+      city: report.city,
+      country: report.country,
+      temp: report.temp,
+      sky: report.sky,
+      level: Number(report.level),
+      advice: report.advice,
+      lat: report.lat,
+      lon: report.lon,
+    });
     window.scrollTo(0, 0);
   }
 
@@ -123,8 +150,8 @@ function Editor() {
           Country
           <select required value={form.country} onChange={(e) => set("country", e.target.value)}>
             <option value="">Choose a country</option>
-            {countries.map((c) => (
-              <option key={c}>{c}</option>
+            {countries.map((country) => (
+              <option key={country}>{country}</option>
             ))}
           </select>
         </label>
@@ -143,8 +170,8 @@ function Editor() {
         <label>
           Safety level
           <select value={form.level} onChange={(e) => set("level", Number(e.target.value))}>
-            {levels.map((l, i) => (
-              <option key={l} value={i}>{l}</option>
+            {levels.map((level, index) => (
+              <option key={level} value={index}>{level}</option>
             ))}
           </select>
         </label>
@@ -177,15 +204,80 @@ function Editor() {
       {loading && <p>Loading reports…</p>}
       {error && <p className="problem">We couldn't load the reports. Please refresh the page.</p>}
       {!loading && !error && reports.length === 0 && <p className="empty">Nothing published yet.</p>}
-      {reports.map((r) => (
-        <div key={r.id}>
-          <ReportCard report={r} />
+      {reports.map((report) => (
+        <div key={report.id}>
+          <ReportCard report={report} />
           <div className="actions">
-            <button className="plain" onClick={() => edit(r)}>Edit</button>
-            <button className="plain" onClick={() => remove(r.id)}>Delete</button>
+            <button className="plain" onClick={() => edit(report)}>Edit</button>
+            <button className="plain" onClick={() => remove(report.id)}>Delete</button>
           </div>
         </div>
       ))}
     </>
+  );
+}
+
+function LookupHistory() {
+  const { records, loading, error } = useCollection("lookups");
+  const lookups = records as unknown as Lookup[];
+  const [removing, setRemoving] = useState("");
+  const [problem, setProblem] = useState("");
+
+  async function remove(id: string) {
+    if (!window.confirm("Delete this saved lookup?")) return;
+    setProblem("");
+    setRemoving(id);
+    try {
+      await data.remove("lookups", id);
+    } catch (err) {
+      setProblem((err as Error).message);
+    } finally {
+      setRemoving("");
+    }
+  }
+
+  return (
+    <section className="lookup-history">
+      <h2>Saved lookup history</h2>
+      <p className="small">This private list is only visible to the app owner. Newest lookups appear first.</p>
+      {loading && <p>Loading lookup history…</p>}
+      {error && <p className="problem">We couldn't load the lookup history. Please refresh the page.</p>}
+      {problem && <p className="problem" role="alert">{problem}</p>}
+      {!loading && !error && lookups.length === 0 && <p className="empty">No lookups have been made yet.</p>}
+      {!loading && !error && lookups.length > 0 && (
+        <div className="lookup-list">
+          {lookups.map((lookup) => {
+            const typedPlace = [lookup.city, lookup.country].filter(Boolean).join(", ");
+            const latitude = Number(lookup.lat);
+            const longitude = Number(lookup.lon);
+            const location =
+              lookup.kind === "location" && Number.isFinite(latitude) && Number.isFinite(longitude)
+                ? `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`
+                : typedPlace || "Place not recorded";
+
+            return (
+              <article className="lookup-entry" key={lookup.id}>
+                <div>
+                  <strong>{location}</strong>
+                  <span>{lookup.kind === "location" ? "Location lookup" : "Typed lookup"}</span>
+                  <time dateTime={lookup.createdAt}>
+                    {new Date(lookup.createdAt).toLocaleString(undefined, {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </time>
+                </div>
+                <button className="plain" disabled={removing === lookup.id} onClick={() => remove(lookup.id)}>
+                  {removing === lookup.id ? "Deleting…" : "Delete"}
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
   );
 }

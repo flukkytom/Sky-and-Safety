@@ -1,7 +1,7 @@
-// about: The front page where people look up a place
+// about: The front page where people look up a place and each lookup is saved privately
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { useCollection } from "openwaya";
+import { data, useCollection } from "openwaya";
 import { adviceIndex, adviceLink, countries, weatherLink } from "./countries";
 import ReportCard from "./ReportCard";
 import type { Report } from "./types";
@@ -23,6 +23,7 @@ export default function Home() {
   const [country, setCountry] = useState("");
   const [place, setPlace] = useState<Place | null>(null);
   const [locating, setLocating] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState("");
 
   function locate() {
@@ -31,11 +32,26 @@ export default function Home() {
       setProblem("This device can't share its location. Type your city below instead.");
       return;
     }
+
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (p) => {
-        setLocating(false);
-        setPlace({ kind: "here", lat: p.coords.latitude, lon: p.coords.longitude });
+      async (position) => {
+        const lat = position.coords.latitude;
+        const lon = position.coords.longitude;
+        try {
+          await data.add("lookups", {
+            kind: "location",
+            city: "",
+            country: "",
+            lat,
+            lon,
+          });
+          setPlace({ kind: "here", lat, lon });
+        } catch (err) {
+          setProblem(`We couldn't save this lookup. ${(err as Error).message}`);
+        } finally {
+          setLocating(false);
+        }
       },
       () => {
         setLocating(false);
@@ -45,14 +61,31 @@ export default function Home() {
     );
   }
 
-  function search(e: FormEvent) {
+  async function search(e: FormEvent) {
     e.preventDefault();
-    if (!city.trim() && !country) {
+    const cleanCity = city.trim();
+
+    if (!cleanCity && !country) {
       setProblem("Type a city or choose a country.");
       return;
     }
+
     setProblem("");
-    setPlace({ kind: "typed", city: city.trim(), country });
+    setSaving(true);
+    try {
+      await data.add("lookups", {
+        kind: "typed",
+        city: cleanCity,
+        country,
+        lat: "",
+        lon: "",
+      });
+      setPlace({ kind: "typed", city: cleanCity, country });
+    } catch (err) {
+      setProblem(`We couldn't save this lookup. ${(err as Error).message}`);
+    } finally {
+      setSaving(false);
+    }
   }
 
   let matches: Report[] = reports;
@@ -61,7 +94,6 @@ export default function Home() {
     matches = reports.filter(
       (r) =>
         (!place.country || r.country === place.country) &&
-        // A report with no city covers the whole country
         (!wanted || (r.city || "").toLowerCase() === wanted || (!r.city && r.country === place.country)),
     );
   } else if (place?.kind === "here") {
@@ -86,8 +118,8 @@ export default function Home() {
     <>
       <section className="finder">
         <h1>Check the sky and the situation before you go.</h1>
-        <button className="locate" onClick={locate} disabled={locating}>
-          {locating ? "Finding you…" : "Use my location"}
+        <button className="locate" onClick={locate} disabled={locating || saving}>
+          {locating ? "Saving your lookup…" : "Use my location"}
         </button>
         <form onSubmit={search}>
           <label>
@@ -103,8 +135,11 @@ export default function Home() {
               ))}
             </select>
           </label>
-          <button type="submit">Look up</button>
+          <button type="submit" disabled={saving || locating}>
+            {saving ? "Saving lookup…" : "Look up"}
+          </button>
         </form>
+        <p className="privacy-note">Lookups are saved privately and can only be seen by the site owner.</p>
         {problem && <p className="problem" role="alert">{problem}</p>}
       </section>
 

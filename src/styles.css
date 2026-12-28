@@ -219,3 +219,45 @@ fieldset p {
   gap: 8px;
   margin: -6px 0 16px;
 }
+.privacy-note {
+  margin: 8px 2px 0;
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+.lookup-history {
+  margin-top: 42px;
+  padding-top: 4px;
+  border-top: 3px solid var(--brand);
+}
+.lookup-list {
+  display: grid;
+  gap: 10px;
+}
+.lookup-entry {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.lookup-entry div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.lookup-entry strong {
+  color: var(--brand);
+  font-size: 1.05rem;
+}
+.lookup-entry span,
+.lookup-entry time {
+  color: var(--quiet);
+  font-size: 0.85rem;
+}
+.lookup-entry button {
+  flex: 0 0 auto;
+}

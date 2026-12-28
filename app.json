@@ -2,6 +2,7 @@
   "name": "Sky & Safety",
   "color": "#123b5c",
   "collections": {
-    "reports": { "read": "anyone", "add": "owner", "change": "owner" }
+    "reports": { "read": "anyone", "add": "owner", "change": "owner" },
+    "lookups": { "read": "owner", "add": "anyone", "change": "owner" }
   }
 }
