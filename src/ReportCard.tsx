@@ -11,11 +11,14 @@ export default function ReportCard({ report }: { report: Report }) {
         {report.city ? `${report.city}, ` : ""}
         {report.country}
       </h3>
-      {(report.temp || report.sky) && (
-        <p className="reading">
-          {report.temp && <strong>{report.temp}°C</strong>} <span>{report.sky}</span>
-        </p>
-      )}
+      <p className="reading">
+        {report.temp ? (
+          <strong>{report.temp}°C</strong>
+        ) : (
+          <strong className="pending">No temperature recorded</strong>
+        )}
+        {report.sky && <span>{report.sky}</span>}
+      </p>
       {report.advice && <p className="advice">{report.advice}</p>}
       <p className="when">
         Written by us on{" "}

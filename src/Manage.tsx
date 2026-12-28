@@ -133,8 +133,8 @@ function Editor() {
           <input value={form.city} onChange={(e) => set("city", e.target.value)} />
         </label>
         <label>
-          Temperature in °C (optional)
-          <input type="number" step="any" value={form.temp} onChange={(e) => set("temp", e.target.value)} />
+          Temperature in °C
+          <input type="number" step="any" required value={form.temp} onChange={(e) => set("temp", e.target.value)} />
         </label>
         <label>
           Weather in a few words (optional)
